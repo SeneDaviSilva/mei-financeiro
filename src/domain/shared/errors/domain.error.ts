@@ -16,3 +16,16 @@ export abstract class DomainError extends Error {
 export class InvalidValueError extends DomainError {
   readonly code = "INVALID_VALUE";
 }
+
+/** Uma operação viola uma regra de negócio, mesmo com valores válidos isoladamente. */
+export class BusinessRuleViolationError extends DomainError {
+  readonly code = "BUSINESS_RULE_VIOLATION";
+}
+
+/**
+ * O recurso pedido não existe ou não pertence ao usuário. Os dois casos usam o
+ * mesmo erro para não revelar a existência de dados de outros usuários.
+ */
+export class NotFoundError extends DomainError {
+  readonly code = "NOT_FOUND";
+}
