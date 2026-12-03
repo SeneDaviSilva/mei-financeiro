@@ -27,7 +27,8 @@ export class CreateTransactionUseCase {
   }
 
   async execute(input: CreateTransactionInput): Promise<TransactionDto> {
-    // Valores e data são validados antes de qualquer consulta ao banco.
+        // O formato do valor e da data é validado antes de consultar o banco.
+    // Que o valor seja maior que zero é regra da entidade, aplicada mais adiante.
     const amount = Money.fromCents(input.amountCents);
     const date = CalendarDate.fromISO(input.date);
 
