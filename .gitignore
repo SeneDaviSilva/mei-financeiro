@@ -43,3 +43,6 @@ next-env.d.ts
 # keys supabase
 .env.local
 !.env.example
+
+# Vitest reports and artifacts
+.vitest/
