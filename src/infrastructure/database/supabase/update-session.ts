@@ -5,10 +5,11 @@ import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseCookieOptions } from "./cookie-options";
 import { getSupabaseEnv } from "./env";
 
-function isPublicAuthPath(pathname: string): boolean {
+function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
     pathname === "/register" ||
+    pathname === "/api/health" ||
     pathname.startsWith("/auth/")
   );
 }
@@ -77,7 +78,7 @@ export async function updateSupabaseSession(request: NextRequest) {
   const isAuthenticated = !error && typeof userId === "string" && userId.length > 0;
   const { pathname } = request.nextUrl;
 
-  if (!isAuthenticated && !isPublicAuthPath(pathname)) {
+  if (!isAuthenticated && !isPublicPath(pathname)) {
     return redirectWithCookies(request, "/login", supabaseResponse);
   }
 

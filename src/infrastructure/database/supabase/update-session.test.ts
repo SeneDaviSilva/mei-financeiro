@@ -126,14 +126,16 @@ describe("updateSupabaseSession", () => {
     ]);
   });
 
-  it("permite acesso a /login e /register sem sessão", async () => {
+  it("permite acesso a /login, /register e /api/health sem sessão", async () => {
     getClaimsMock.mockResolvedValue({ data: null, error: null });
 
     const loginRes = (await updateSupabaseSession(makeRequest("/login") as never)) as unknown as { kind: string };
     const registerRes = (await updateSupabaseSession(makeRequest("/register") as never)) as unknown as { kind: string };
+    const healthRes = (await updateSupabaseSession(makeRequest("/api/health") as never)) as unknown as { kind: string };
 
     expect(loginRes.kind).toBe("next");
     expect(registerRes.kind).toBe("next");
+    expect(healthRes.kind).toBe("next");
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
