@@ -18,7 +18,7 @@ export async function createSupabaseServerClient() {
           );
         } catch {
           // Chamado a partir de um Server Component: gravar cookie não é permitido
-          // aqui. A renovação da sessão será feita no middleware (Bloco 15).
+          // aqui. A renovação da sessão é responsabilidade do Proxy (src/proxy.ts).
         }
       },
     },

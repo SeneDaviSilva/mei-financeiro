@@ -6,6 +6,7 @@ import { PanelLeft } from "lucide-react";
 import { Button } from "@/presentation/components/ui/button";
 import { Separator } from "@/presentation/components/ui/separator";
 import { ThemeToggle } from "@/presentation/components/layout/theme-toggle";
+import { LogoutButton } from "@/presentation/components/auth/logout-button";
 
 interface HeaderProps {
   title: string;
@@ -52,6 +53,7 @@ export function Header({
 
       <div className="flex shrink-0 items-center gap-2">
         <ThemeToggle />
+        <LogoutButton />
       </div>
     </header>
   );

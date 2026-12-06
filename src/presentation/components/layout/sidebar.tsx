@@ -20,7 +20,7 @@ interface SidebarProps {
 const navigationItems = [
   {
     label: "Dashboard",
-    href: "/",
+    href: "/dashboard",
     icon: LayoutDashboard,
     key: "dashboard",
   },
