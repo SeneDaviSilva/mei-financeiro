@@ -1,7 +1,7 @@
 
 import { redirect } from "next/navigation";
 
-import { createSupabaseServerClient } from "@/infrastructure/database/supabase/server";
+import { createSupabaseServerClient } from "../database/supabase/server";
 
 export async function requireAuth(): Promise<string> {
   const supabase = await createSupabaseServerClient();
