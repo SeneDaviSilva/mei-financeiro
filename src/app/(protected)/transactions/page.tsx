@@ -8,9 +8,9 @@ import { Skeleton } from "@/presentation/components/ui/skeleton";
 import {
   buildAvailableYears,
   parseCategoryIdParam,
-  parseMonthParam,
+  parseOptionalMonthParam,
+  parseOptionalYearParam,
   parseTransactionTypeParam,
-  parseYearParam,
   type RawSearchParams,
 } from "@/presentation/lib/period-params";
 
@@ -57,8 +57,9 @@ async function TransactionsContent({
     useCases.getCompanyProfile.execute(),
   ]);
 
-  const month = parseMonthParam(resolvedParams.month, today.month);
-  const year = parseYearParam(resolvedParams.year, today.year);
+  const month = parseOptionalMonthParam(resolvedParams.month);
+  const parsedYear = parseOptionalYearParam(resolvedParams.year);
+  const year = month !== undefined ? (parsedYear ?? today.year) : parsedYear;
   const type = parseTransactionTypeParam(resolvedParams.type);
   const categoryId = parseCategoryIdParam(
     resolvedParams.categoryId,
@@ -73,12 +74,16 @@ async function TransactionsContent({
       type,
       categoryId,
     }),
-    useCases.getDashboardMetrics.execute({ month, year }),
+    month !== undefined && year !== undefined
+      ? useCases.getDashboardMetrics.execute({ month, year })
+      : Promise.resolve(null),
   ]);
 
-  const activeMonthsInYear = metrics.monthlySeries
-    .filter((entry) => entry.incomeCents > 0 || entry.expenseCents > 0)
-    .map((entry) => entry.month);
+  const activeMonthsInYear = metrics
+    ? metrics.monthlySeries
+        .filter((entry) => entry.incomeCents > 0 || entry.expenseCents > 0)
+        .map((entry) => entry.month)
+    : [];
 
   const availableYears = buildAvailableYears(today.year, year);
 

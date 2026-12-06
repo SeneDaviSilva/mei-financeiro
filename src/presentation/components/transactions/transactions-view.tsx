@@ -44,8 +44,8 @@ const MONTH_LABELS = [
 ] as const;
 
 interface TransactionsViewProps {
-  month: number;
-  year: number;
+  month?: number;
+  year?: number;
   todayIso: string;
   type?: TransactionTypeFilter;
   categoryId?: string;
@@ -57,15 +57,18 @@ interface TransactionsViewProps {
 }
 
 function buildTransactionsUrl(params: {
-  month: number;
-  year: number;
+  month?: number;
+  year?: number;
   type?: TransactionTypeFilter;
   categoryId?: string;
 }): string {
   const search = new URLSearchParams();
-  search.set("month", String(params.month));
-  search.set("year", String(params.year));
-
+  if (params.month !== undefined) {
+    search.set("month", String(params.month));
+  }
+  if (params.year !== undefined) {
+    search.set("year", String(params.year));
+  }
   if (params.type) {
     search.set("type", params.type);
   }
@@ -73,7 +76,8 @@ function buildTransactionsUrl(params: {
     search.set("categoryId", params.categoryId);
   }
 
-  return `/transactions?${search.toString()}`;
+  const query = search.toString();
+  return query ? `/transactions?${query}` : "/transactions";
 }
 
 function sortByDateDescending(
@@ -129,13 +133,22 @@ export function TransactionsView({
   const todayYear = Number(todayIso.slice(0, 4));
   const todayMonth = Number(todayIso.slice(5, 7));
   const defaultCreateDate =
-    year === todayYear && month === todayMonth
-      ? todayIso
-      : `${year}-${String(month).padStart(2, "0")}-01`;
+    year !== undefined &&
+    month !== undefined &&
+    (year !== todayYear || month !== todayMonth)
+      ? `${year}-${String(month).padStart(2, "0")}-01`
+      : todayIso;
 
-  const otherMonthsWithData = activeMonthsInYear.filter(
-    (activeMonth) => activeMonth !== month,
-  );
+  const hasActiveFilters =
+    month !== undefined ||
+    year !== undefined ||
+    type !== undefined ||
+    categoryId !== undefined;
+
+  const otherMonthsWithData =
+    month !== undefined
+      ? activeMonthsInYear.filter((activeMonth) => activeMonth !== month)
+      : [];
 
   const incomeTotalCents = displayedTransactions
     .filter((item) => item.type === "INCOME")
@@ -149,8 +162,8 @@ export function TransactionsView({
 
   function applyFilterUpdate(
     patch: Partial<{
-      month: number;
-      year: number;
+      month: number | undefined;
+      year: number | undefined;
       type: TransactionTypeFilter | undefined;
       categoryId: string | undefined;
     }>,
@@ -183,7 +196,9 @@ export function TransactionsView({
 
     const savedYear = Number(result.data.date.slice(0, 4));
     const savedMonth = Number(result.data.date.slice(5, 7));
-    const samePeriod = savedMonth === month && savedYear === year;
+    const samePeriod =
+      (year === undefined || savedYear === year) &&
+      (month === undefined || savedMonth === month);
     const matchesType = !type || result.data.type === type;
     const matchesCategory = !categoryId || result.data.categoryId === categoryId;
 
@@ -226,7 +241,9 @@ export function TransactionsView({
 
     const savedYear = Number(result.data.date.slice(0, 4));
     const savedMonth = Number(result.data.date.slice(5, 7));
-    const samePeriod = savedMonth === month && savedYear === year;
+    const samePeriod =
+      (year === undefined || savedYear === year) &&
+      (month === undefined || savedMonth === month);
     const matchesType = !type || result.data.type === type;
     const matchesCategory = !categoryId || result.data.categoryId === categoryId;
 
@@ -281,9 +298,12 @@ export function TransactionsView({
     setIsExporting(true);
     setPageError(null);
 
+    const exportMonth = month ?? todayMonth;
+    const exportYear = year ?? todayYear;
+
     try {
       const response = await fetch(
-        `/api/reports/cash-book?month=${month}&year=${year}`,
+        `/api/reports/cash-book?month=${exportMonth}&year=${exportYear}`,
       );
 
       if (!response.ok) {
@@ -302,7 +322,7 @@ export function TransactionsView({
       const filenameMatch = /filename="([^"]+)"/.exec(disposition);
       const filename =
         filenameMatch?.[1] ??
-        `livro-caixa-${year}-${String(month).padStart(2, "0")}.xlsx`;
+        `livro-caixa-${exportYear}-${String(exportMonth).padStart(2, "0")}.xlsx`;
 
       const downloadUrl = URL.createObjectURL(blob);
       const anchor = document.createElement("a");
@@ -312,6 +332,13 @@ export function TransactionsView({
       anchor.click();
       anchor.remove();
       URL.revokeObjectURL(downloadUrl);
+
+      if (month === undefined) {
+        const monthName = MONTH_LABELS[exportMonth - 1] ?? String(exportMonth);
+        setStatusNotice(
+          `Livro-caixa de ${monthName} de ${exportYear} exportado. Para outro mês, selecione a competência nos filtros.`,
+        );
+      }
     } catch {
       setPageError("Não foi possível exportar o livro-caixa neste momento.");
     } finally {
@@ -322,11 +349,37 @@ export function TransactionsView({
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div className="text-sm text-muted-foreground">
-          {displayedTransactions.length === 1
-            ? "1 lançamento encontrado no filtro atual."
-            : `${displayedTransactions.length} lançamentos encontrados no filtro atual.`}
-          {isNavigating ? " Atualizando…" : ""}
+        <div className="flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+          <span>
+            {displayedTransactions.length === 1
+              ? hasActiveFilters
+                ? "1 lançamento encontrado no filtro atual."
+                : "1 lançamento no histórico."
+              : hasActiveFilters
+                ? `${displayedTransactions.length} lançamentos encontrados no filtro atual.`
+                : `${displayedTransactions.length} lançamentos no histórico.`}
+            {isNavigating ? " Atualizando…" : ""}
+          </span>
+
+          {hasActiveFilters && (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className="h-7 px-2 text-xs"
+              onClick={() => {
+                setStatusNotice(null);
+                applyFilterUpdate({
+                  month: undefined,
+                  year: undefined,
+                  type: undefined,
+                  categoryId: undefined,
+                });
+              }}
+            >
+              Limpar filtros
+            </Button>
+          )}
         </div>
 
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
@@ -424,11 +477,23 @@ export function TransactionsView({
             availableYears={availableYears}
             onMonthChange={(nextMonth) => {
               setStatusNotice(null);
-              applyFilterUpdate({ month: nextMonth });
+              applyFilterUpdate({
+                month: nextMonth,
+                year:
+                  nextMonth !== undefined
+                    ? (latestFiltersRef.current.year ?? todayYear)
+                    : latestFiltersRef.current.year,
+              });
             }}
             onYearChange={(nextYear) => {
               setStatusNotice(null);
-              applyFilterUpdate({ year: nextYear });
+              applyFilterUpdate({
+                year: nextYear,
+                month:
+                  nextYear === undefined
+                    ? undefined
+                    : latestFiltersRef.current.month,
+              });
             }}
             onTypeChange={(nextType) => {
               setStatusNotice(null);
@@ -442,7 +507,10 @@ export function TransactionsView({
         </CardContent>
       </Card>
 
-      {displayedTransactions.length === 0 && otherMonthsWithData.length > 0 && (
+      {displayedTransactions.length === 0 &&
+        month !== undefined &&
+        year !== undefined &&
+        otherMonthsWithData.length > 0 && (
         <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
           <p className="text-muted-foreground">
             Não há lançamentos em{" "}

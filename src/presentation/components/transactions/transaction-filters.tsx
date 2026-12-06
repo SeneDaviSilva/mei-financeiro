@@ -18,14 +18,14 @@ import {
 type TransactionTypeFilter = CategoryDto["type"];
 
 interface TransactionFiltersProps {
-  month: number;
-  year: number;
+  month?: number;
+  year?: number;
   type?: TransactionTypeFilter;
   categoryId?: string;
   categories: readonly CategoryDto[];
   availableYears: readonly number[];
-  onMonthChange: (month: number) => void;
-  onYearChange: (year: number) => void;
+  onMonthChange: (month: number | undefined) => void;
+  onYearChange: (year: number | undefined) => void;
   onTypeChange: (type: TransactionTypeFilter | undefined) => void;
   onCategoryChange: (categoryId: string | undefined) => void;
 }
@@ -81,14 +81,17 @@ export function TransactionFilters({
         <Label htmlFor={`${id}-month`}>Mês</Label>
 
         <Select
-          value={String(month)}
-          onValueChange={(value) => onMonthChange(Number(value))}
+          value={month !== undefined ? String(month) : ALL_VALUE}
+          onValueChange={(value) =>
+            onMonthChange(value === ALL_VALUE ? undefined : Number(value))
+          }
         >
           <SelectTrigger id={`${id}-month`} className="w-full">
-            <SelectValue placeholder="Selecione o mês" />
+            <SelectValue placeholder="Todos os meses" />
           </SelectTrigger>
 
           <SelectContent>
+            <SelectItem value={ALL_VALUE}>Todos os meses</SelectItem>
             {months.map((item) => (
               <SelectItem key={item.value} value={String(item.value)}>
                 {item.label}
@@ -102,14 +105,17 @@ export function TransactionFilters({
         <Label htmlFor={`${id}-year`}>Ano</Label>
 
         <Select
-          value={String(year)}
-          onValueChange={(value) => onYearChange(Number(value))}
+          value={year !== undefined ? String(year) : ALL_VALUE}
+          onValueChange={(value) =>
+            onYearChange(value === ALL_VALUE ? undefined : Number(value))
+          }
         >
           <SelectTrigger id={`${id}-year`} className="w-full">
-            <SelectValue placeholder="Selecione o ano" />
+            <SelectValue placeholder="Todos os anos" />
           </SelectTrigger>
 
           <SelectContent>
+            <SelectItem value={ALL_VALUE}>Todos os anos</SelectItem>
             {availableYears.map((availableYear) => (
               <SelectItem
                 key={availableYear}

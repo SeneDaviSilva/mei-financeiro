@@ -115,18 +115,28 @@ export class SupabaseTransactionRepository implements TransactionRepository {
       return [];
     }
 
-    const { year, month } = filter.period;
-    const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
-    const startIso = CalendarDate.of(year, month, 1).toISO();
-    const endIso = CalendarDate.of(year, month, lastDay).toISO();
+    let startIso: string | undefined;
+    let endIso: string | undefined;
+
+    if (filter.period !== undefined) {
+      const { year, month } = filter.period;
+      const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+      startIso = CalendarDate.of(year, month, 1).toISO();
+      endIso = CalendarDate.of(year, month, lastDay).toISO();
+    } else if (filter.year !== undefined) {
+      startIso = CalendarDate.of(filter.year, 1, 1).toISO();
+      endIso = CalendarDate.of(filter.year, 12, 31).toISO();
+    }
 
     const rows: TransactionRow[] = [];
     for (let offset = 0; ; offset += PAGE_SIZE) {
       let query = this.client
         .from("transactions")
-        .select<string, TransactionRow>(TRANSACTION_COLUMNS)
-        .gte("occurred_on", startIso)
-        .lte("occurred_on", endIso);
+        .select<string, TransactionRow>(TRANSACTION_COLUMNS);
+
+      if (startIso !== undefined && endIso !== undefined) {
+        query = query.gte("occurred_on", startIso).lte("occurred_on", endIso);
+      }
 
       if (filter.type !== undefined) {
         query = query.eq("type", filter.type);

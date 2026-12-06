@@ -62,7 +62,15 @@ export class InMemoryTransactionRepository implements TransactionRepository {
 
   async list(filter: TransactionListFilter): Promise<readonly Transaction[]> {
     return [...this.items.values()]
-      .filter((transaction) => transaction.competence.equals(filter.period))
+      .filter((transaction) => {
+        if (filter.period !== undefined) {
+          return transaction.competence.equals(filter.period);
+        }
+        if (filter.year !== undefined) {
+          return transaction.competence.year === filter.year;
+        }
+        return true;
+      })
       .filter((transaction) => filter.type === undefined || transaction.type === filter.type)
       .filter(
         (transaction) =>

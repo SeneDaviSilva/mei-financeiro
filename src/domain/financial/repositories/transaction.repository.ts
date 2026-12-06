@@ -9,7 +9,10 @@ import { Transaction } from "../entities/transaction.entity";
  */
 
 export interface TransactionListFilter {
-  readonly period: CompetencePeriod;
+  /** Competência (mês + ano). Omita para listar o ano inteiro ou todo o histórico. */
+  readonly period?: CompetencePeriod;
+  /** Ano específico quando `period` não é informado. */
+  readonly year?: number;
   readonly type?: TransactionType;
   readonly categoryId?: string;
 }

@@ -24,6 +24,20 @@ export function parseMonthParam(
     : fallbackMonth;
 }
 
+export function parseOptionalMonthParam(
+  raw: string | string[] | undefined,
+): number | undefined {
+  const value = firstParam(raw);
+  if (!value || !/^\d+$/.test(value)) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= 1 && parsed <= 12
+    ? parsed
+    : undefined;
+}
+
 export function parseYearParam(
   raw: string | string[] | undefined,
   fallbackYear: number,
@@ -37,6 +51,20 @@ export function parseYearParam(
   return Number.isInteger(parsed) && parsed >= MIN_URL_YEAR && parsed <= MAX_URL_YEAR
     ? parsed
     : fallbackYear;
+}
+
+export function parseOptionalYearParam(
+  raw: string | string[] | undefined,
+): number | undefined {
+  const value = firstParam(raw);
+  if (!value || !/^\d{4}$/.test(value)) {
+    return undefined;
+  }
+
+  const parsed = Number(value);
+  return Number.isInteger(parsed) && parsed >= MIN_URL_YEAR && parsed <= MAX_URL_YEAR
+    ? parsed
+    : undefined;
 }
 
 export function parseTransactionTypeParam(
@@ -65,7 +93,7 @@ export function parseCategoryIdParam(
 
 export function buildAvailableYears(
   currentYear: number,
-  selectedYear: number,
+  selectedYear?: number,
 ): number[] {
   const years = new Set<number>();
 
@@ -73,7 +101,9 @@ export function buildAvailableYears(
     years.add(year);
   }
 
-  years.add(selectedYear);
+  if (selectedYear !== undefined) {
+    years.add(selectedYear);
+  }
 
   return Array.from(years).sort((a, b) => b - a);
 }

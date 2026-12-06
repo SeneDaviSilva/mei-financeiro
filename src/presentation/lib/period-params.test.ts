@@ -4,6 +4,8 @@ import {
   buildAvailableYears,
   parseCategoryIdParam,
   parseMonthParam,
+  parseOptionalMonthParam,
+  parseOptionalYearParam,
   parseTransactionTypeParam,
   parseYearParam,
 } from "./period-params";
@@ -47,5 +49,15 @@ describe("period-params", () => {
   it("monta anos disponíveis incluindo o ano selecionado fora da janela padrão", () => {
     expect(buildAvailableYears(2026, 2026)).toEqual([2027, 2026, 2025, 2024, 2023, 2022]);
     expect(buildAvailableYears(2026, 2020)).toEqual([2027, 2026, 2025, 2024, 2023, 2022, 2020]);
+    expect(buildAvailableYears(2026)).toEqual([2027, 2026, 2025, 2024, 2023, 2022]);
+  });
+
+  it("aceita mês e ano opcionais sem fallback quando ausentes ou inválidos", () => {
+    expect(parseOptionalMonthParam("5")).toBe(5);
+    expect(parseOptionalMonthParam(undefined)).toBeUndefined();
+    expect(parseOptionalMonthParam("13")).toBeUndefined();
+    expect(parseOptionalYearParam("2026")).toBe(2026);
+    expect(parseOptionalYearParam(undefined)).toBeUndefined();
+    expect(parseOptionalYearParam("abc")).toBeUndefined();
   });
 });

@@ -78,4 +78,16 @@ describe("ListTransactionsUseCase", () => {
   it.each([0, 13])("rejeita o mês %s", async (month) => {
     await expect(setup().execute({ month, year: 2026 })).rejects.toThrow(InvalidValueError);
   });
+
+  it("lista todo o histórico quando mês e ano não são informados", async () => {
+    expect(await idsOf(setup(), {})).toEqual(["t5", "t3", "t2", "t1", "t4"]);
+  });
+
+  it("filtra apenas por ano quando o mês é omitido", async () => {
+    expect(await idsOf(setup(), { year: 2026 })).toEqual(["t3", "t2", "t1", "t4"]);
+  });
+
+  it("rejeita filtro com mês sem ano", async () => {
+    await expect(setup().execute({ month: 12 })).rejects.toThrow(InvalidValueError);
+  });
 });
