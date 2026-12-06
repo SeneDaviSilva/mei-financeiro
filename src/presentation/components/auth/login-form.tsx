@@ -2,6 +2,7 @@
 "use client";
 
 import { useActionState, useId } from "react";
+import Link from "next/link";
 
 import { loginAction } from "@/app/actions/auth";
 import type { LoginActionState } from "@/presentation/schemas/login.schema";
@@ -42,7 +43,7 @@ export function LoginForm() {
         </CardDescription>
       </CardHeader>
 
-      <CardContent>
+      <CardContent className="space-y-4">
         <form
           action={formAction}
           noValidate
@@ -129,6 +130,10 @@ export function LoginForm() {
             {isPending ? "Entrando..." : "Entrar"}
           </Button>
         </form>
+
+        <Button asChild variant="outline" className="w-full">
+          <Link href="/register">Criar conta</Link>
+        </Button>
       </CardContent>
     </Card>
   );
