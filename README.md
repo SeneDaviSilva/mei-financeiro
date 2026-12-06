@@ -105,4 +105,4 @@ Acesse `http://localhost:3000` no navegador.
 
 ## Licença e Finalidade
 
-Projeto desenvolvido para fins acadêmicos e de extensão universitária (**PEX 2**), voltado ao apoio à gestão financeira de Microempreendedores Individuais.
+Projeto desenvolvido para fins acadêmicos e de extensão universitária (**PEX V**), voltado ao apoio à gestão financeira de Microempreendedores Individuais.
