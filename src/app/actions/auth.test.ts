@@ -1,5 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  forgotPasswordEmailLimiter,
+  forgotPasswordIpLimiter,
   loginAccountLimiter,
   loginIpLimiter,
   registerIpLimiter,
@@ -12,6 +14,8 @@ const {
   signInWithPasswordMock,
   signUpMock,
   signOutMock,
+  resetPasswordForEmailMock,
+  updateUserMock,
 } = vi.hoisted(() => ({
   redirectMock: vi.fn((url: string): never => {
     throw new Error(`NEXT_REDIRECT:${url}`);
@@ -23,6 +27,8 @@ const {
   signInWithPasswordMock: vi.fn(),
   signUpMock: vi.fn(),
   signOutMock: vi.fn(),
+  resetPasswordForEmailMock: vi.fn(),
+  updateUserMock: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -43,11 +49,19 @@ vi.mock("../../infrastructure/database/supabase/server", () => ({
       signInWithPassword: signInWithPasswordMock,
       signUp: signUpMock,
       signOut: signOutMock,
+      resetPasswordForEmail: resetPasswordForEmailMock,
+      updateUser: updateUserMock,
     },
   })),
 }));
 
-import { loginAction, logoutAction, registerAction } from "./auth";
+import {
+  forgotPasswordAction,
+  loginAction,
+  logoutAction,
+  registerAction,
+  resetPasswordAction,
+} from "./auth";
 
 function buildLoginFormData(
   email: string,
@@ -89,9 +103,13 @@ describe("auth Server Actions", () => {
     signInWithPasswordMock.mockReset();
     signUpMock.mockReset();
     signOutMock.mockReset();
+    resetPasswordForEmailMock.mockReset();
+    updateUserMock.mockReset();
     loginAccountLimiter.clear();
     loginIpLimiter.clear();
     registerIpLimiter.clear();
+    forgotPasswordIpLimiter.clear();
+    forgotPasswordEmailLimiter.clear();
   });
 
   describe("loginAction", () => {
@@ -289,6 +307,196 @@ describe("auth Server Actions", () => {
 
       expect(dupState.status).toBe("error");
       expect(dupState.message).toContain("já está cadastrado");
+    });
+  });
+
+  describe("forgotPasswordAction", () => {
+    const idle = { status: "idle" as const, message: null, fieldErrors: {} };
+
+    function buildForgotFormData(email: string, website = ""): FormData {
+      const formData = new FormData();
+      formData.set("email", email);
+      if (website) {
+        formData.set("website", website);
+      }
+      return formData;
+    }
+
+    it("valida o e-mail sem chamar o Supabase", async () => {
+      const state = await forgotPasswordAction(
+        idle,
+        buildForgotFormData("invalido"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(state.fieldErrors.email).toBeDefined();
+      expect(resetPasswordForEmailMock).not.toHaveBeenCalled();
+    });
+
+    it("bloqueia envios com honeypot preenchido", async () => {
+      const state = await forgotPasswordAction(
+        idle,
+        buildForgotFormData("mei@empresa.com", "spam"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(resetPasswordForEmailMock).not.toHaveBeenCalled();
+    });
+
+    it("envia o link com redirectTo para /auth/confirm e responde de forma neutra", async () => {
+      headersMock.mockResolvedValue(
+        new Headers({
+          "x-forwarded-for": "203.0.113.10",
+          "x-forwarded-host": "mei-financ.vercel.app",
+          "x-forwarded-proto": "https",
+        }),
+      );
+      resetPasswordForEmailMock.mockResolvedValue({ data: {}, error: null });
+
+      const state = await forgotPasswordAction(
+        idle,
+        buildForgotFormData(" MEI@Empresa.com "),
+      );
+
+      expect(resetPasswordForEmailMock).toHaveBeenCalledWith("mei@empresa.com", {
+        redirectTo:
+          "https://mei-financ.vercel.app/auth/confirm?next=%2Freset-password",
+      });
+      expect(state.status).toBe("sent");
+      expect(state.message).toContain("Se este e-mail estiver cadastrado");
+    });
+
+    it("não envia novamente para o mesmo e-mail após 3 pedidos, mas responde igual", async () => {
+      resetPasswordForEmailMock.mockResolvedValue({ data: {}, error: null });
+
+      for (let i = 0; i < 3; i += 1) {
+        await forgotPasswordAction(idle, buildForgotFormData("mei@empresa.com"));
+      }
+      resetPasswordForEmailMock.mockClear();
+
+      const state = await forgotPasswordAction(
+        idle,
+        buildForgotFormData("mei@empresa.com"),
+      );
+
+      expect(state.status).toBe("sent");
+      expect(resetPasswordForEmailMock).not.toHaveBeenCalled();
+    });
+
+    it("limita pedidos por IP", async () => {
+      resetPasswordForEmailMock.mockResolvedValue({ data: {}, error: null });
+
+      for (let i = 0; i < 5; i += 1) {
+        await forgotPasswordAction(
+          idle,
+          buildForgotFormData(`mei${i}@empresa.com`),
+        );
+      }
+
+      const state = await forgotPasswordAction(
+        idle,
+        buildForgotFormData("outro@empresa.com"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(state.message).toContain("Muitos pedidos");
+    });
+
+    it("informa limite de envio de e-mails do Supabase", async () => {
+      resetPasswordForEmailMock.mockResolvedValue({
+        data: null,
+        error: { code: "over_email_send_rate_limit", status: 429, message: "x" },
+      });
+
+      const state = await forgotPasswordAction(
+        idle,
+        buildForgotFormData("mei@empresa.com"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(state.message).toContain("Limite de envio");
+    });
+
+    it("mostra erro genérico quando o envio falha por outro motivo", async () => {
+      resetPasswordForEmailMock.mockResolvedValue({
+        data: null,
+        error: { message: "smtp down", status: 500 },
+      });
+
+      const state = await forgotPasswordAction(
+        idle,
+        buildForgotFormData("mei@empresa.com"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(state.message).toContain("Não foi possível enviar");
+    });
+  });
+
+  describe("resetPasswordAction", () => {
+    const idle = { status: "idle" as const, message: null, fieldErrors: {} };
+
+    function buildResetFormData(password: string, confirm: string): FormData {
+      const formData = new FormData();
+      formData.set("password", password);
+      formData.set("confirmPassword", confirm);
+      return formData;
+    }
+
+    it("valida a política de senha sem chamar o Supabase", async () => {
+      const state = await resetPasswordAction(
+        idle,
+        buildResetFormData("fraca", "diferente"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(state.fieldErrors.password).toBeDefined();
+      expect(updateUserMock).not.toHaveBeenCalled();
+    });
+
+    it("atualiza a senha, encerra todas as sessões e redireciona ao login", async () => {
+      updateUserMock.mockResolvedValue({ data: {}, error: null });
+      signOutMock.mockResolvedValue({ error: null });
+
+      await expect(
+        resetPasswordAction(idle, buildResetFormData("NovaSenha123", "NovaSenha123")),
+      ).rejects.toThrow("NEXT_REDIRECT:/login?senha=redefinida");
+
+      expect(updateUserMock).toHaveBeenCalledWith({ password: "NovaSenha123" });
+      expect(signOutMock).toHaveBeenCalledWith({ scope: "global" });
+      expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout");
+    });
+
+    it("explica quando a nova senha é igual à atual", async () => {
+      updateUserMock.mockResolvedValue({
+        data: null,
+        error: { code: "same_password", message: "x" },
+      });
+
+      const state = await resetPasswordAction(
+        idle,
+        buildResetFormData("NovaSenha123", "NovaSenha123"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(state.message).toContain("diferente da senha atual");
+      expect(signOutMock).not.toHaveBeenCalled();
+    });
+
+    it("orienta pedir novo link quando a sessão de recuperação expirou", async () => {
+      updateUserMock.mockResolvedValue({
+        data: null,
+        error: { name: "AuthSessionMissingError", message: "x", status: 401 },
+      });
+
+      const state = await resetPasswordAction(
+        idle,
+        buildResetFormData("NovaSenha123", "NovaSenha123"),
+      );
+
+      expect(state.status).toBe("error");
+      expect(state.message).toContain("expirou");
+      expect(redirectMock).not.toHaveBeenCalled();
     });
   });
 

@@ -110,6 +110,18 @@ export const registerIpLimiter = new SlidingWindowRateLimiter({
   windowMs: FIFTEEN_MINUTES_MS,
 });
 
+// Recuperação de senha: limita pedidos por IP e por e-mail para evitar envio
+// em massa de e-mails (spam para a caixa de entrada de terceiros).
+export const forgotPasswordIpLimiter = new SlidingWindowRateLimiter({
+  maxAttempts: 5,
+  windowMs: FIFTEEN_MINUTES_MS,
+});
+
+export const forgotPasswordEmailLimiter = new SlidingWindowRateLimiter({
+  maxAttempts: 3,
+  windowMs: FIFTEEN_MINUTES_MS,
+});
+
 export function extractClientIp(headersList: {
   get(name: string): string | null;
 }): string {

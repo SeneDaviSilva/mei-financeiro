@@ -139,6 +139,31 @@ describe("updateSupabaseSession", () => {
     expect(redirectMock).not.toHaveBeenCalled();
   });
 
+  it("permite /forgot-password sem sessão, mas protege /reset-password", async () => {
+    getClaimsMock.mockResolvedValue({ data: null, error: null });
+
+    const forgotRes = (await updateSupabaseSession(makeRequest("/forgot-password") as never)) as unknown as { kind: string };
+    const resetRes = (await updateSupabaseSession(makeRequest("/reset-password") as never)) as unknown as { kind: string; location: string };
+
+    expect(forgotRes.kind).toBe("next");
+    expect(resetRes.kind).toBe("redirect");
+    expect(resetRes.location).toBe("/login");
+  });
+
+  it("mantém /reset-password acessível para a sessão de recuperação e redireciona /forgot-password logado", async () => {
+    getClaimsMock.mockResolvedValue({
+      data: { claims: { sub: "user-123" } },
+      error: null,
+    });
+
+    const resetRes = (await updateSupabaseSession(makeRequest("/reset-password") as never)) as unknown as { kind: string };
+    const forgotRes = (await updateSupabaseSession(makeRequest("/forgot-password") as never)) as unknown as { kind: string; location: string };
+
+    expect(resetRes.kind).toBe("next");
+    expect(forgotRes.kind).toBe("redirect");
+    expect(forgotRes.location).toBe("/dashboard");
+  });
+
   it("redireciona usuário autenticado em /login ou /register para /dashboard", async () => {
     getClaimsMock.mockResolvedValue({
       data: { claims: { sub: "user-123" } },

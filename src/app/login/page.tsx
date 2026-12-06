@@ -11,6 +11,10 @@ import {
 } from "@/presentation/components/ui/card";
 import { Skeleton } from "@/presentation/components/ui/skeleton";
 
+interface LoginPageProps {
+  searchParams: Promise<{ senha?: string | string[] }>;
+}
+
 function LoginCardSkeleton() {
   return (
     <Card className="w-full max-w-md">
@@ -33,7 +37,7 @@ function LoginCardSkeleton() {
   );
 }
 
-async function LoginSessionGate() {
+async function LoginSessionGate({ searchParams }: LoginPageProps) {
   const supabase = await createSupabaseServerClient();
 
   const { data, error } = await supabase.auth.getClaims();
@@ -42,14 +46,20 @@ async function LoginSessionGate() {
     redirect("/dashboard");
   }
 
-  return <LoginForm />;
+  const { senha } = await searchParams;
+  const notice =
+    senha === "redefinida"
+      ? "Senha redefinida com sucesso. Entre com a sua nova senha."
+      : undefined;
+
+  return <LoginForm notice={notice} />;
 }
 
-export default function LoginPage() {
+export default function LoginPage({ searchParams }: LoginPageProps) {
   return (
     <main className="flex min-h-screen items-center justify-center bg-muted/30 p-4">
       <Suspense fallback={<LoginCardSkeleton />}>
-        <LoginSessionGate />
+        <LoginSessionGate searchParams={searchParams} />
       </Suspense>
     </main>
   );

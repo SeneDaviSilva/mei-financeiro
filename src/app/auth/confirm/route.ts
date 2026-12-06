@@ -37,6 +37,10 @@ export async function GET(request: NextRequest) {
   const redirectTo = request.nextUrl.clone();
   redirectTo.search = "";
 
+  // Link de recuperação de senha inválido/expirado: leva a quem pode pedir outro.
+  const isRecoveryFlow =
+    rawType === "recovery" || nextPath.startsWith("/reset-password");
+
   if (tokenHash && rawType && ALLOWED_OTP_TYPES.has(rawType as EmailOtpType)) {
     const supabase = await createSupabaseServerClient();
     const { error } = await supabase.auth.verifyOtp({
@@ -56,6 +60,12 @@ export async function GET(request: NextRequest) {
       redirectTo.pathname = nextPath;
       return NextResponse.redirect(redirectTo);
     }
+  }
+
+  if (isRecoveryFlow) {
+    redirectTo.pathname = "/forgot-password";
+    redirectTo.search = "?erro=link";
+    return NextResponse.redirect(redirectTo);
   }
 
   redirectTo.pathname = "/login";

@@ -98,4 +98,32 @@ describe("auth confirm route", () => {
 
     expect(res.location).toBe("/login");
   });
+
+  it("aceita link de recuperação e envia para /reset-password", async () => {
+    verifyOtpMock.mockResolvedValue({ error: null });
+
+    const res = (await GET(
+      makeRequest(
+        "http://localhost:3000/auth/confirm?token_hash=abc&type=recovery&next=/reset-password",
+      ) as never,
+    )) as unknown as { location: string };
+
+    expect(verifyOtpMock).toHaveBeenCalledWith({
+      type: "recovery",
+      token_hash: "abc",
+    });
+    expect(res.location).toBe("/reset-password");
+  });
+
+  it("leva link de recuperação inválido para /forgot-password", async () => {
+    exchangeCodeForSessionMock.mockResolvedValue({ error: { message: "expired" } });
+
+    const res = (await GET(
+      makeRequest(
+        "http://localhost:3000/auth/confirm?code=old&next=%2Freset-password",
+      ) as never,
+    )) as unknown as { location: string };
+
+    expect(res.location).toBe("/forgot-password?erro=link");
+  });
 });

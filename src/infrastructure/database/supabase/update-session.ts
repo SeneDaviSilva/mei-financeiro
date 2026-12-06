@@ -9,6 +9,7 @@ function isPublicPath(pathname: string): boolean {
   return (
     pathname === "/login" ||
     pathname === "/register" ||
+    pathname === "/forgot-password" ||
     pathname === "/api/health" ||
     pathname.startsWith("/auth/")
   );
@@ -82,7 +83,12 @@ export async function updateSupabaseSession(request: NextRequest) {
     return redirectWithCookies(request, "/login", supabaseResponse);
   }
 
-  if (isAuthenticated && (pathname === "/login" || pathname === "/register")) {
+  if (
+    isAuthenticated &&
+    (pathname === "/login" ||
+      pathname === "/register" ||
+      pathname === "/forgot-password")
+  ) {
     return redirectWithCookies(request, "/dashboard", supabaseResponse);
   }
 

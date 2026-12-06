@@ -23,7 +23,12 @@ const initialState: LoginActionState = {
   fieldErrors: {},
 };
 
-export function LoginForm() {
+interface LoginFormProps {
+  /** Aviso de sucesso exibido acima do formulário (ex.: senha redefinida). */
+  notice?: string;
+}
+
+export function LoginForm({ notice }: LoginFormProps) {
   const [state, formAction, isPending] = useActionState(
     loginAction,
     initialState,
@@ -49,6 +54,15 @@ export function LoginForm() {
 
       <CardContent className="space-y-4">
         <form action={formAction} noValidate className="space-y-5">
+          {notice && !state.message && (
+            <div
+              role="status"
+              className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+            >
+              {notice}
+            </div>
+          )}
+
           {state.message && (
             <div
               role="alert"
@@ -101,7 +115,15 @@ export function LoginForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor={`${id}-password`}>Senha</Label>
+            <div className="flex items-center justify-between gap-2">
+              <Label htmlFor={`${id}-password`}>Senha</Label>
+              <Link
+                href="/forgot-password"
+                className="text-sm text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
+              >
+                Esqueci minha senha
+              </Link>
+            </div>
 
             <div className="relative">
               <Input
