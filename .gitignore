@@ -46,3 +46,7 @@ next-env.d.ts
 
 # Vitest reports and artifacts
 .vitest/
+
+# arquivos internos
+AGENTS.md
+docs/CONTEXTO.md
