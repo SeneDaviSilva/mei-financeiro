@@ -24,6 +24,7 @@ import { formatMoney } from "@/presentation/lib/format-money";
 interface DasGuideCardProps {
   guide: DasGuideDto;
   onPaymentChange: (guide: DasGuideDto, paid: boolean) => void;
+  isPending?: boolean;
 }
 
 const MONTH_LABELS = [
@@ -77,6 +78,7 @@ function formatGuideDate(date: string): string {
 export function DasGuideCard({
   guide,
   onPaymentChange,
+  isPending = false,
 }: DasGuideCardProps) {
   const status = statusConfig[guide.status];
   const StatusIcon = status.icon;
@@ -145,9 +147,14 @@ export function DasGuideCard({
           type="button"
           variant={isPaid ? "outline" : "default"}
           className="w-full"
+          disabled={isPending}
           onClick={() => onPaymentChange(guide, !isPaid)}
         >
-          {isPaid ? "Desmarcar pagamento" : "Marcar como paga"}
+          {isPending
+            ? "Atualizando..."
+            : isPaid
+              ? "Desmarcar pagamento"
+              : "Marcar como paga"}
         </Button>
       </CardContent>
     </Card>

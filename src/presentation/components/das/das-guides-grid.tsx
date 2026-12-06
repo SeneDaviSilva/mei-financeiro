@@ -8,11 +8,13 @@ import { DasGuideCard } from "@/presentation/components/das/das-guide-card";
 interface DasGuidesGridProps {
   guides: readonly DasGuideDto[];
   onPaymentChange: (guide: DasGuideDto, paid: boolean) => void;
+  pendingGuideId?: string | null;
 }
 
 export function DasGuidesGrid({
   guides,
   onPaymentChange,
+  pendingGuideId = null,
 }: DasGuidesGridProps) {
   const orderedGuides = [...guides].sort(
     (a, b) => a.year - b.year || a.month - b.month
@@ -40,6 +42,7 @@ export function DasGuidesGrid({
         <DasGuideCard
           key={guide.id}
           guide={guide}
+          isPending={pendingGuideId === guide.id}
           onPaymentChange={onPaymentChange}
         />
       ))}
