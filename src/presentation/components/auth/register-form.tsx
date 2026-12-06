@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId, useState, type KeyboardEvent } from "react";
+import { useActionState, useEffect, useId, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
 import { Check, Circle, Eye, EyeOff } from "lucide-react";
 
@@ -24,6 +24,19 @@ const initialState: RegisterActionState = {
 };
 
 export function RegisterForm() {
+  const [formInstanceKey, setFormInstanceKey] = useState(0);
+
+  useEffect(() => {
+    return () => {
+      // Reinicia o estado ao sair da rota para evitar tela antiga em cache de navegação.
+      setFormInstanceKey((current) => current + 1);
+    };
+  }, []);
+
+  return <RegisterFormContent key={formInstanceKey} />;
+}
+
+function RegisterFormContent() {
   const [state, formAction, isPending] = useActionState(
     registerAction,
     initialState,

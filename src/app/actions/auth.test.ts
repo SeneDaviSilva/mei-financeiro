@@ -251,6 +251,9 @@ describe("auth Server Actions", () => {
       expect(signUpMock).toHaveBeenCalledWith({
         email: "novo@mei.com",
         password: "Segredo123",
+        options: {
+          emailRedirectTo: "http://localhost:3000/auth/confirm",
+        },
       });
       expect(state.status).toBe("requires_email_confirmation");
       expect(state.registeredEmail).toBe("novo@mei.com");

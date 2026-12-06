@@ -7,7 +7,7 @@ Aplicação web desenvolvida como **Projeto de Extensão Acadêmica (PEX 2)** co
 ## Funcionalidades Principais
 
 - **Autenticação e Isolamento por Usuário:**
-  - Cadastro com validação de senha forte e confirmação de e-mail via Supabase Auth.
+  - Cadastro com validação de senha forte (mínimo de 8 caracteres com letras maiúsculas, minúsculas e números) e recuperação de senha (`/forgot-password` e `/reset-password`) via Supabase Auth.
   - Login protegido por cookies `HttpOnly`, bloqueio temporário contra tentativas repetidas (*rate limiting*), campo anti-bot (*honeypot*) e cabeçalhos HTTP de segurança.
   - Isolamento estrito de dados no PostgreSQL por meio de políticas **Row Level Security (RLS)**: cada empreendedor acessa exclusivamente seus próprios registros.
 - **Dashboard Financeiro (`/dashboard`):**
@@ -67,6 +67,8 @@ Decisões técnicas de destaque:
 
 ### 2. Configurar o Banco de Dados no Supabase
 No painel do Supabase, abra o **SQL Editor**, cole todo o conteúdo do arquivo [`database/schema.sql`](database/schema.sql) e execute. O script cria tabelas, índices, políticas RLS, funções de relatório e as categorias iniciais (pode ser executado mais de uma vez com segurança).
+
+> **Sobre confirmação de e-mail no plano gratuito:** no ambiente de demonstração, a opção **Confirm email** (*Authentication → Sign In / Providers → Email*) é mantida desativada devido ao limite de envios por hora do SMTP padrão do Supabase, permitindo que novos cadastros entrem diretamente no painel. Em produção com SMTP próprio (como Resend ou Brevo), a confirmação de e-mail pode ser reativada sem alterações no código.
 
 ### 3. Configurar Variáveis de Ambiente
 Na raiz do diretório `mei-financeiro`, crie um arquivo `.env.local` com base no `.env.example`:

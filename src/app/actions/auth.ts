@@ -196,7 +196,8 @@ export async function registerAction(
     };
   }
 
-  const clientIp = extractClientIp(await headers());
+  const requestHeaders = await headers();
+  const clientIp = extractClientIp(requestHeaders);
   const registerCheck = registerIpLimiter.check(clientIp);
   if (!registerCheck.allowed) {
     return {
@@ -209,10 +210,14 @@ export async function registerAction(
   registerIpLimiter.recordFailure(clientIp);
 
   const supabase = await createSupabaseServerClient();
+  const origin = getRequestOrigin(requestHeaders);
 
   const { data, error } = await supabase.auth.signUp({
     email: result.data.email,
     password: result.data.password,
+    options: {
+      emailRedirectTo: `${origin}/auth/confirm`,
+    },
   });
 
   if (error) {
