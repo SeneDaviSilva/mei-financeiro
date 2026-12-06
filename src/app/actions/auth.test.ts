@@ -343,7 +343,7 @@ describe("auth Server Actions", () => {
       expect(resetPasswordForEmailMock).not.toHaveBeenCalled();
     });
 
-    it("envia o link com redirectTo para /auth/confirm e responde de forma neutra", async () => {
+    it("envia o link com redirectTo para /auth/recovery e responde de forma neutra", async () => {
       headersMock.mockResolvedValue(
         new Headers({
           "x-forwarded-for": "203.0.113.10",
@@ -359,8 +359,7 @@ describe("auth Server Actions", () => {
       );
 
       expect(resetPasswordForEmailMock).toHaveBeenCalledWith("mei@empresa.com", {
-        redirectTo:
-          "https://mei-financ.vercel.app/auth/confirm?next=%2Freset-password",
+        redirectTo: "https://mei-financ.vercel.app/auth/recovery",
       });
       expect(state.status).toBe("sent");
       expect(state.message).toContain("Se este e-mail estiver cadastrado");

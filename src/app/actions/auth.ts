@@ -322,7 +322,7 @@ export async function forgotPasswordAction(
 
   const { error } = await supabase.auth.resetPasswordForEmail(
     result.data.email,
-    { redirectTo: `${origin}/auth/confirm?next=%2Freset-password` },
+    { redirectTo: `${origin}/auth/recovery` },
   );
 
   if (error) {

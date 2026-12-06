@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useEffect, useId, useState } from "react";
 import Link from "next/link";
 
 import { forgotPasswordAction } from "@/app/actions/auth";
@@ -28,6 +28,33 @@ interface ForgotPasswordFormProps {
 }
 
 export function ForgotPasswordForm({ notice }: ForgotPasswordFormProps) {
+  const [formInstanceKey, setFormInstanceKey] = useState(0);
+
+  useEffect(() => {
+    return () => {
+      // Reinicia o estado ao sair da rota (inclusive quando o Next.js mantém
+      // o segmento em cache via Activity), para voltar sempre com o formulário limpo.
+      setFormInstanceKey((current) => current + 1);
+    };
+  }, []);
+
+  return (
+    <ForgotPasswordFormContent
+      key={formInstanceKey}
+      notice={notice}
+      onReset={() => setFormInstanceKey((current) => current + 1)}
+    />
+  );
+}
+
+interface ForgotPasswordFormContentProps extends ForgotPasswordFormProps {
+  onReset: () => void;
+}
+
+function ForgotPasswordFormContent({
+  notice,
+  onReset,
+}: ForgotPasswordFormContentProps) {
   const [state, formAction, isPending] = useActionState(
     forgotPasswordAction,
     initialState,
@@ -55,6 +82,15 @@ export function ForgotPasswordForm({ notice }: ForgotPasswordFormProps) {
 
           <Button asChild className="w-full">
             <Link href="/login">Voltar para o login</Link>
+          </Button>
+
+          <Button
+            type="button"
+            variant="outline"
+            className="w-full"
+            onClick={onReset}
+          >
+            Enviar para outro e-mail
           </Button>
         </CardContent>
       </Card>

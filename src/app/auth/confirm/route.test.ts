@@ -52,10 +52,13 @@ describe("auth confirm route", () => {
     expect(sanitizeNextPath("/transactions?month=6")).toBe(
       "/transactions?month=6",
     );
+    expect(sanitizeNextPath("%2Freset-password")).toBe("/reset-password");
+    expect(sanitizeNextPath("%2F%2Fevil.com")).toBe("/dashboard");
     expect(sanitizeNextPath("https://evil.com")).toBe("/dashboard");
     expect(sanitizeNextPath("//evil.com/phishing")).toBe("/dashboard");
     expect(sanitizeNextPath("/\\evil.com")).toBe("/dashboard");
     expect(sanitizeNextPath(null)).toBe("/dashboard");
+    expect(sanitizeNextPath(null, "/reset-password")).toBe("/reset-password");
   });
 
   it("verifica OTP válido e redireciona para o caminho seguro", async () => {
