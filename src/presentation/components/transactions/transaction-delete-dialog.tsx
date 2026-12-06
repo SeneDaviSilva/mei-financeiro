@@ -22,6 +22,8 @@ interface TransactionDeleteDialogProps {
   onOpenChange: (open: boolean) => void;
   transaction: TransactionDto | null;
   onConfirm: (transaction: TransactionDto) => void;
+  isSubmitting?: boolean;
+  serverError?: string | null;
 }
 
 export function TransactionDeleteDialog({
@@ -29,6 +31,8 @@ export function TransactionDeleteDialog({
   onOpenChange,
   transaction,
   onConfirm,
+  isSubmitting = false,
+  serverError = null,
 }: TransactionDeleteDialogProps) {
   if (!transaction) {
     return null;
@@ -98,17 +102,27 @@ export function TransactionDeleteDialog({
           </div>
         </div>
 
+        {serverError && (
+          <div
+            role="alert"
+            className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+          >
+            {serverError}
+          </div>
+        )}
+
         <AlertDialogFooter>
-          <AlertDialogCancel>
+          <AlertDialogCancel disabled={isSubmitting}>
             Cancelar
           </AlertDialogCancel>
 
           <Button
             type="button"
             variant="destructive"
+            disabled={isSubmitting}
             onClick={() => onConfirm(transaction)}
           >
-            Excluir lançamento
+            {isSubmitting ? "Excluindo..." : "Excluir lançamento"}
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

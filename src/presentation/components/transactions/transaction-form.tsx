@@ -34,6 +34,8 @@ const UNSELECTED = "__unselected__";
 interface CommonFormProps {
   categories: readonly CategoryDto[];
   onCancel: () => void;
+  isSubmitting?: boolean;
+  serverError?: string | null;
 }
 
 type TransactionFormProps = CommonFormProps &
@@ -185,6 +187,15 @@ export function TransactionForm(props: TransactionFormProps) {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-5" noValidate>
+      {props.serverError && (
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive"
+        >
+          {props.serverError}
+        </div>
+      )}
+
       <div className="space-y-2">
         <Label htmlFor="transaction-type">
           Tipo de lançamento
@@ -368,13 +379,18 @@ export function TransactionForm(props: TransactionFormProps) {
         <Button
           type="button"
           variant="outline"
+          disabled={props.isSubmitting}
           onClick={props.onCancel}
         >
           Cancelar
         </Button>
 
-        <Button type="submit">
-          {isEditing ? "Salvar alterações" : "Cadastrar lançamento"}
+        <Button type="submit" disabled={props.isSubmitting}>
+          {props.isSubmitting
+            ? "Salvando..."
+            : isEditing
+              ? "Salvar alterações"
+              : "Cadastrar lançamento"}
         </Button>
       </div>
     </form>

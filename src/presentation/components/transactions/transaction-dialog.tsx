@@ -25,6 +25,8 @@ interface CommonDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   categories: readonly CategoryDto[];
+  isSubmitting?: boolean;
+  serverError?: string | null;
 }
 
 type TransactionDialogProps = CommonDialogProps &
@@ -65,16 +67,22 @@ export function TransactionDialog(props: TransactionDialogProps) {
 
         {props.mode === "create" ? (
           <TransactionForm
+            key="create"
             mode="create"
             categories={props.categories}
+            isSubmitting={props.isSubmitting}
+            serverError={props.serverError}
             onSubmit={props.onSubmit}
             onCancel={() => props.onOpenChange(false)}
           />
         ) : (
           <TransactionForm
+            key={props.transaction.id}
             mode="edit"
             transaction={props.transaction}
             categories={props.categories}
+            isSubmitting={props.isSubmitting}
+            serverError={props.serverError}
             onSubmit={props.onSubmit}
             onCancel={() => props.onOpenChange(false)}
           />
