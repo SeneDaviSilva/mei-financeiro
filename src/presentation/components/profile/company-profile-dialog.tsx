@@ -18,6 +18,11 @@ import {
 } from "@/presentation/components/ui/dialog";
 import { Input } from "@/presentation/components/ui/input";
 import { Label } from "@/presentation/components/ui/label";
+import {
+  formatNumericCnpjMask,
+  getCnpjCheckDigitSuggestion,
+  sanitizeMoneyInput,
+} from "@/presentation/lib/input-masks";
 import { profileSchema } from "@/presentation/schemas/profile.schema";
 
 interface CompanyProfileDialogProps {
@@ -74,7 +79,9 @@ function CompanyProfileForm({
   const router = useRouter();
 
   const [businessName, setBusinessName] = useState(profile?.businessName ?? "");
-  const [cnpj, setCnpj] = useState(profile?.cnpj ?? "");
+  const [cnpj, setCnpj] = useState(
+    profile?.cnpj ? formatNumericCnpjMask(profile.cnpj) : "",
+  );
   const [annualCeiling, setAnnualCeiling] = useState(
     centsToInputValue(
       profile?.annualCeilingCents ?? DEFAULT_ANNUAL_CEILING_CENTS,
@@ -86,6 +93,8 @@ function CompanyProfileForm({
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const cnpjSuggestion = getCnpjCheckDigitSuggestion(cnpj);
 
   function clearFieldError(field: string) {
     setErrors((current) => {
@@ -174,18 +183,49 @@ function CompanyProfileForm({
         <Input
           id="profile-cnpj"
           type="text"
-          placeholder="00.000.000/0001-00"
+          inputMode="numeric"
+          maxLength={18}
+          placeholder="00.000.000/0001-91"
           value={cnpj}
           onChange={(event) => {
-            setCnpj(event.target.value);
+            setCnpj(formatNumericCnpjMask(event.target.value));
             clearFieldError("cnpj");
           }}
           aria-invalid={Boolean(errors.cnpj)}
         />
+        <p className="text-xs text-muted-foreground">
+          Apenas números (14 dígitos). A máscara 00.000.000/0001-00 é aplicada
+          automaticamente.
+        </p>
+
         {errors.cnpj && (
           <p role="alert" className="text-sm text-destructive">
             {errors.cnpj}
           </p>
+        )}
+
+        {cnpjSuggestion && (
+          <div className="flex flex-col gap-2 rounded-md border bg-muted/50 p-3 text-xs sm:flex-row sm:items-center sm:justify-between">
+            <span className="text-muted-foreground">
+              Os 2 últimos números são dígitos verificadores da Receita Federal.
+              Para esta numeração, o formato válido é{" "}
+              <strong className="text-foreground">{cnpjSuggestion}</strong> (ou
+              deixe em branco).
+            </span>
+
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0"
+              onClick={() => {
+                setCnpj(cnpjSuggestion);
+                clearFieldError("cnpj");
+              }}
+            >
+              Usar {cnpjSuggestion}
+            </Button>
+          </div>
         )}
       </div>
 
@@ -199,7 +239,7 @@ function CompanyProfileForm({
             placeholder="81000,00"
             value={annualCeiling}
             onChange={(event) => {
-              setAnnualCeiling(event.target.value);
+              setAnnualCeiling(sanitizeMoneyInput(event.target.value));
               clearFieldError("annualCeiling");
             }}
             aria-invalid={Boolean(errors.annualCeiling)}
@@ -220,7 +260,7 @@ function CompanyProfileForm({
             placeholder="Ex.: 75,90"
             value={monthlyDasAmount}
             onChange={(event) => {
-              setMonthlyDasAmount(event.target.value);
+              setMonthlyDasAmount(sanitizeMoneyInput(event.target.value));
               clearFieldError("monthlyDasAmount");
             }}
             aria-invalid={Boolean(errors.monthlyDasAmount)}

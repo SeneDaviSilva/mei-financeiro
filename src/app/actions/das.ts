@@ -30,6 +30,7 @@ export async function toggleDasPaymentAction(
     const updated = await useCases.toggleDasPayment.execute(parsed.data);
 
     revalidatePath("/das");
+    revalidatePath("/", "layout");
 
     return { ok: true, data: updated };
   } catch (error) {

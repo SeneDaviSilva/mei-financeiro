@@ -66,12 +66,19 @@ async function TransactionsContent({
     type,
   );
 
-  const transactions = await useCases.listTransactions.execute({
-    month,
-    year,
-    type,
-    categoryId,
-  });
+  const [transactions, metrics] = await Promise.all([
+    useCases.listTransactions.execute({
+      month,
+      year,
+      type,
+      categoryId,
+    }),
+    useCases.getDashboardMetrics.execute({ month, year }),
+  ]);
+
+  const activeMonthsInYear = metrics.monthlySeries
+    .filter((entry) => entry.incomeCents > 0 || entry.expenseCents > 0)
+    .map((entry) => entry.month);
 
   const availableYears = buildAvailableYears(today.year, year);
 
@@ -79,11 +86,13 @@ async function TransactionsContent({
     <TransactionsView
       month={month}
       year={year}
+      todayIso={today.toISO()}
       type={type}
       categoryId={categoryId}
       transactions={transactions}
       categories={categories}
       availableYears={availableYears}
+      activeMonthsInYear={activeMonthsInYear}
       hasCompanyProfile={profile !== null}
     />
   );

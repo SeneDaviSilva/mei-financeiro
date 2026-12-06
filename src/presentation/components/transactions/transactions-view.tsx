@@ -28,14 +28,31 @@ import type {
 
 type TransactionTypeFilter = CategoryDto["type"];
 
+const MONTH_LABELS = [
+  "Janeiro",
+  "Fevereiro",
+  "Março",
+  "Abril",
+  "Maio",
+  "Junho",
+  "Julho",
+  "Agosto",
+  "Setembro",
+  "Outubro",
+  "Novembro",
+  "Dezembro",
+] as const;
+
 interface TransactionsViewProps {
   month: number;
   year: number;
+  todayIso: string;
   type?: TransactionTypeFilter;
   categoryId?: string;
   transactions: readonly TransactionDto[];
   categories: readonly CategoryDto[];
   availableYears: readonly number[];
+  activeMonthsInYear: readonly number[];
   hasCompanyProfile: boolean;
 }
 
@@ -59,14 +76,22 @@ function buildTransactionsUrl(params: {
   return `/transactions?${search.toString()}`;
 }
 
+function sortByDateDescending(
+  items: readonly TransactionDto[],
+): TransactionDto[] {
+  return [...items].sort((a, b) => b.date.localeCompare(a.date));
+}
+
 export function TransactionsView({
   month,
   year,
+  todayIso,
   type,
   categoryId,
   transactions,
   categories,
   availableYears,
+  activeMonthsInYear,
   hasCompanyProfile,
 }: TransactionsViewProps) {
   const router = useRouter();
@@ -77,6 +102,16 @@ export function TransactionsView({
   useEffect(() => {
     latestFiltersRef.current = { month, year, type, categoryId };
   }, [month, year, type, categoryId]);
+
+  const [prevServerTransactions, setPrevServerTransactions] =
+    useState(transactions);
+  const [displayedTransactions, setDisplayedTransactions] =
+    useState<readonly TransactionDto[]>(transactions);
+
+  if (transactions !== prevServerTransactions) {
+    setPrevServerTransactions(transactions);
+    setDisplayedTransactions(transactions);
+  }
 
   const [createOpen, setCreateOpen] = useState(false);
   const [editingTransaction, setEditingTransaction] =
@@ -89,12 +124,24 @@ export function TransactionsView({
   const [dialogError, setDialogError] = useState<string | null>(null);
   const [deleteError, setDeleteError] = useState<string | null>(null);
   const [pageError, setPageError] = useState<string | null>(null);
+  const [statusNotice, setStatusNotice] = useState<string | null>(null);
 
-  const incomeTotalCents = transactions
+  const todayYear = Number(todayIso.slice(0, 4));
+  const todayMonth = Number(todayIso.slice(5, 7));
+  const defaultCreateDate =
+    year === todayYear && month === todayMonth
+      ? todayIso
+      : `${year}-${String(month).padStart(2, "0")}-01`;
+
+  const otherMonthsWithData = activeMonthsInYear.filter(
+    (activeMonth) => activeMonth !== month,
+  );
+
+  const incomeTotalCents = displayedTransactions
     .filter((item) => item.type === "INCOME")
     .reduce((acc, item) => acc + item.amountCents, 0);
 
-  const expenseTotalCents = transactions
+  const expenseTotalCents = displayedTransactions
     .filter((item) => item.type === "EXPENSE")
     .reduce((acc, item) => acc + item.amountCents, 0);
 
@@ -122,6 +169,7 @@ export function TransactionsView({
   async function handleCreateSubmit(data: CreateTransactionParsed) {
     setIsMutating(true);
     setDialogError(null);
+    setStatusNotice(null);
 
     const result = await createTransactionAction(data);
     setIsMutating(false);
@@ -132,12 +180,39 @@ export function TransactionsView({
     }
 
     setCreateOpen(false);
+
+    const savedYear = Number(result.data.date.slice(0, 4));
+    const savedMonth = Number(result.data.date.slice(5, 7));
+    const samePeriod = savedMonth === month && savedYear === year;
+    const matchesType = !type || result.data.type === type;
+    const matchesCategory = !categoryId || result.data.categoryId === categoryId;
+
+    if (samePeriod && matchesType && matchesCategory) {
+      setDisplayedTransactions((current) =>
+        sortByDateDescending([result.data, ...current]),
+      );
+      setStatusNotice("Lançamento cadastrado com sucesso.");
+      router.refresh();
+      return;
+    }
+
+    const monthName = MONTH_LABELS[savedMonth - 1] ?? String(savedMonth);
+    setStatusNotice(
+      `Lançamento registrado! Exibindo a competência ${monthName} de ${savedYear}.`,
+    );
+    applyFilterUpdate({
+      month: savedMonth,
+      year: savedYear,
+      type: undefined,
+      categoryId: undefined,
+    });
     router.refresh();
   }
 
   async function handleEditSubmit(data: UpdateTransactionParsed) {
     setIsMutating(true);
     setDialogError(null);
+    setStatusNotice(null);
 
     const result = await updateTransactionAction(data);
     setIsMutating(false);
@@ -148,12 +223,43 @@ export function TransactionsView({
     }
 
     setEditingTransaction(null);
+
+    const savedYear = Number(result.data.date.slice(0, 4));
+    const savedMonth = Number(result.data.date.slice(5, 7));
+    const samePeriod = savedMonth === month && savedYear === year;
+    const matchesType = !type || result.data.type === type;
+    const matchesCategory = !categoryId || result.data.categoryId === categoryId;
+
+    if (samePeriod && matchesType && matchesCategory) {
+      setDisplayedTransactions((current) =>
+        sortByDateDescending(
+          current.map((item) =>
+            item.id === result.data.id ? result.data : item,
+          ),
+        ),
+      );
+      setStatusNotice("Lançamento atualizado com sucesso.");
+      router.refresh();
+      return;
+    }
+
+    const monthName = MONTH_LABELS[savedMonth - 1] ?? String(savedMonth);
+    setStatusNotice(
+      `Lançamento atualizado! Exibindo a competência ${monthName} de ${savedYear}.`,
+    );
+    applyFilterUpdate({
+      month: savedMonth,
+      year: savedYear,
+      type: undefined,
+      categoryId: undefined,
+    });
     router.refresh();
   }
 
   async function handleDeleteConfirm(transaction: TransactionDto) {
     setIsMutating(true);
     setDeleteError(null);
+    setStatusNotice(null);
 
     const result = await deleteTransactionAction({ id: transaction.id });
     setIsMutating(false);
@@ -164,6 +270,10 @@ export function TransactionsView({
     }
 
     setDeletingTransaction(null);
+    setDisplayedTransactions((current) =>
+      current.filter((item) => item.id !== transaction.id),
+    );
+    setStatusNotice("Lançamento excluído com sucesso.");
     router.refresh();
   }
 
@@ -213,9 +323,9 @@ export function TransactionsView({
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="text-sm text-muted-foreground">
-          {transactions.length === 1
+          {displayedTransactions.length === 1
             ? "1 lançamento encontrado no filtro atual."
-            : `${transactions.length} lançamentos encontrados no filtro atual.`}
+            : `${displayedTransactions.length} lançamentos encontrados no filtro atual.`}
           {isNavigating ? " Atualizando…" : ""}
         </div>
 
@@ -253,6 +363,15 @@ export function TransactionsView({
           <Button asChild variant="outline" size="sm" className="shrink-0">
             <Link href="/das">Configurar perfil MEI</Link>
           </Button>
+        </div>
+      )}
+
+      {statusNotice && (
+        <div
+          role="status"
+          className="rounded-md border border-emerald-500/30 bg-emerald-500/10 p-3 text-sm text-emerald-700 dark:text-emerald-300"
+        >
+          {statusNotice}
         </div>
       )}
 
@@ -303,22 +422,61 @@ export function TransactionsView({
             categoryId={categoryId}
             categories={categories}
             availableYears={availableYears}
-            onMonthChange={(nextMonth) =>
-              applyFilterUpdate({ month: nextMonth })
-            }
-            onYearChange={(nextYear) => applyFilterUpdate({ year: nextYear })}
-            onTypeChange={(nextType) =>
-              applyFilterUpdate({ type: nextType, categoryId: undefined })
-            }
-            onCategoryChange={(nextCategoryId) =>
-              applyFilterUpdate({ categoryId: nextCategoryId })
-            }
+            onMonthChange={(nextMonth) => {
+              setStatusNotice(null);
+              applyFilterUpdate({ month: nextMonth });
+            }}
+            onYearChange={(nextYear) => {
+              setStatusNotice(null);
+              applyFilterUpdate({ year: nextYear });
+            }}
+            onTypeChange={(nextType) => {
+              setStatusNotice(null);
+              applyFilterUpdate({ type: nextType, categoryId: undefined });
+            }}
+            onCategoryChange={(nextCategoryId) => {
+              setStatusNotice(null);
+              applyFilterUpdate({ categoryId: nextCategoryId });
+            }}
           />
         </CardContent>
       </Card>
 
+      {displayedTransactions.length === 0 && otherMonthsWithData.length > 0 && (
+        <div className="flex flex-col gap-3 rounded-lg border bg-muted/40 p-4 text-sm sm:flex-row sm:items-center sm:justify-between">
+          <p className="text-muted-foreground">
+            Não há lançamentos em{" "}
+            <strong className="text-foreground">
+              {MONTH_LABELS[month - 1]} de {year}
+            </strong>
+            , mas você já possui movimentações em {year} nos meses:
+          </p>
+
+          <div className="flex flex-wrap gap-2">
+            {otherMonthsWithData.map((otherMonth) => (
+              <Button
+                key={otherMonth}
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => {
+                  setStatusNotice(null);
+                  applyFilterUpdate({
+                    month: otherMonth,
+                    type: undefined,
+                    categoryId: undefined,
+                  });
+                }}
+              >
+                {MONTH_LABELS[otherMonth - 1]}
+              </Button>
+            ))}
+          </div>
+        </div>
+      )}
+
       <TransactionTable
-        transactions={transactions}
+        transactions={displayedTransactions}
         onEdit={(transaction) => {
           setDialogError(null);
           setEditingTransaction(transaction);
@@ -338,6 +496,7 @@ export function TransactionsView({
           }
         }}
         categories={categories}
+        defaultDate={defaultCreateDate}
         isSubmitting={isMutating}
         serverError={dialogError}
         onSubmit={handleCreateSubmit}

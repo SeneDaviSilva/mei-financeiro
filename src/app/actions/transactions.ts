@@ -83,6 +83,7 @@ export async function createTransactionAction(
 
     revalidatePath("/transactions");
     revalidatePath("/dashboard");
+    revalidatePath("/", "layout");
 
     return { ok: true, data: created };
   } catch (error) {
@@ -109,6 +110,7 @@ export async function updateTransactionAction(
 
     revalidatePath("/transactions");
     revalidatePath("/dashboard");
+    revalidatePath("/", "layout");
 
     return { ok: true, data: updated };
   } catch (error) {
@@ -135,6 +137,7 @@ export async function deleteTransactionAction(
 
     revalidatePath("/transactions");
     revalidatePath("/dashboard");
+    revalidatePath("/", "layout");
 
     return { ok: true, data: undefined };
   } catch (error) {

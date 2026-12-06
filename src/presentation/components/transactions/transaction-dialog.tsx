@@ -25,6 +25,7 @@ interface CommonDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   categories: readonly CategoryDto[];
+  defaultDate?: string;
   isSubmitting?: boolean;
   serverError?: string | null;
 }
@@ -67,9 +68,10 @@ export function TransactionDialog(props: TransactionDialogProps) {
 
         {props.mode === "create" ? (
           <TransactionForm
-            key="create"
+            key={`create:${props.defaultDate ?? ""}`}
             mode="create"
             categories={props.categories}
+            defaultDate={props.defaultDate}
             isSubmitting={props.isSubmitting}
             serverError={props.serverError}
             onSubmit={props.onSubmit}

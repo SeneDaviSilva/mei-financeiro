@@ -27,6 +27,7 @@ export async function updateCompanyProfileAction(
     revalidatePath("/das");
     revalidatePath("/dashboard");
     revalidatePath("/transactions");
+    revalidatePath("/", "layout");
 
     return { ok: true, data: saved };
   } catch (error) {

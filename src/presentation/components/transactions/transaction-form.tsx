@@ -26,6 +26,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/presentation/components/ui/select";
+import { sanitizeMoneyInput } from "@/presentation/lib/input-masks";
 
 type TransactionType = CategoryDto["type"];
 
@@ -34,6 +35,7 @@ const UNSELECTED = "__unselected__";
 interface CommonFormProps {
   categories: readonly CategoryDto[];
   onCancel: () => void;
+  defaultDate?: string;
   isSubmitting?: boolean;
   serverError?: string | null;
 }
@@ -70,7 +72,7 @@ export function TransactionForm(props: TransactionFormProps) {
   );
 
   const [date, setDate] = useState(
-    isEditing ? props.transaction.date : ""
+    isEditing ? props.transaction.date : (props.defaultDate ?? "")
   );
 
   const [description, setDescription] = useState(
@@ -248,7 +250,7 @@ export function TransactionForm(props: TransactionFormProps) {
           placeholder="0,00"
           value={amount}
           onChange={(event) => {
-            setAmount(event.target.value);
+            setAmount(sanitizeMoneyInput(event.target.value));
             clearError("amount");
           }}
           aria-invalid={Boolean(errors.amount)}
