@@ -1,6 +1,6 @@
 # Sistema de Organização Financeira para MEI
 
-Aplicação web desenvolvida como **Projeto de Extensão Acadêmica (PEX 2)** com foco em auxiliar **Microempreendedores Individuais (MEIs)**, autônomos e pequenos negócios no controle prático de receitas, despesas, limite anual de faturamento e acompanhamento mensal das guias do **DAS (Documento de Arrecadação do Simples Nacional)**.
+Aplicação web desenvolvida como **Projeto de Extensão Acadêmica (PEX V)** com foco em auxiliar **Microempreendedores Individuais (MEIs)**, autônomos e pequenos negócios no controle prático de receitas, despesas, limite anual de faturamento e acompanhamento mensal das guias do **DAS (Documento de Arrecadação do Simples Nacional)**.
 
 ---
 
