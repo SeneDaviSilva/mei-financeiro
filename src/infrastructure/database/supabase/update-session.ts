@@ -4,6 +4,32 @@ import { NextResponse, type NextRequest } from "next/server";
 
 import { getSupabaseEnv } from "./env";
 
+function isPublicAuthPath(pathname: string): boolean {
+  return (
+    pathname === "/login" ||
+    pathname === "/register" ||
+    pathname.startsWith("/auth/")
+  );
+}
+
+function redirectWithCookies(
+  request: NextRequest,
+  pathname: string,
+  sourceResponse: NextResponse,
+): NextResponse {
+  const redirectUrl = request.nextUrl.clone();
+  redirectUrl.pathname = pathname;
+  redirectUrl.search = "";
+
+  const redirectResponse = NextResponse.redirect(redirectUrl);
+
+  for (const cookie of sourceResponse.cookies.getAll()) {
+    redirectResponse.cookies.set(cookie);
+  }
+
+  return redirectResponse;
+}
+
 export async function updateSupabaseSession(request: NextRequest) {
   let supabaseResponse = NextResponse.next({
     request,
@@ -43,7 +69,19 @@ export async function updateSupabaseSession(request: NextRequest) {
 
   // Deve ser chamado imediatamente após a criação do cliente.
   // Também permite renovar tokens próximos do vencimento.
-  await supabase.auth.getClaims();
+  const { data, error } = await supabase.auth.getClaims();
+
+  const userId = data?.claims?.sub;
+  const isAuthenticated = !error && typeof userId === "string" && userId.length > 0;
+  const { pathname } = request.nextUrl;
+
+  if (!isAuthenticated && !isPublicAuthPath(pathname)) {
+    return redirectWithCookies(request, "/login", supabaseResponse);
+  }
+
+  if (isAuthenticated && (pathname === "/login" || pathname === "/register")) {
+    return redirectWithCookies(request, "/dashboard", supabaseResponse);
+  }
 
   return supabaseResponse;
 }

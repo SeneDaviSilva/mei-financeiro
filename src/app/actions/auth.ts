@@ -1,13 +1,13 @@
 
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
-import { requireAuth } from "@/infrastructure/auth/require-auth";
-import { createSupabaseServerClient } from "@/infrastructure/database/supabase/server";
+import { createSupabaseServerClient } from "../../infrastructure/database/supabase/server";
 import {
   loginSchema,
   type LoginActionState,
-} from "@/presentation/schemas/login.schema";
+} from "../../presentation/schemas/login.schema";
 
 export async function loginAction(
   _previousState: LoginActionState,
@@ -49,6 +49,7 @@ export async function loginAction(
     };
   }
 
+  revalidatePath("/", "layout");
   redirect("/dashboard");
 }
 
@@ -59,8 +60,6 @@ export async function logoutAction(
   void _previousState;
   void _formData;
 
-  await requireAuth();
-
   const supabase = await createSupabaseServerClient();
   const { error } = await supabase.auth.signOut();
 
@@ -68,5 +67,6 @@ export async function logoutAction(
     return "Não foi possível encerrar a sessão. Tente novamente.";
   }
 
+  revalidatePath("/", "layout");
   redirect("/login");
 }
