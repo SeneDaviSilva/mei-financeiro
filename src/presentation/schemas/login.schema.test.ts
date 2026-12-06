@@ -57,4 +57,20 @@ describe("loginSchema", () => {
       expect(result.data.password).toBe(" Senha123 ");
     }
   });
+
+  it("rejeita e-mail ou senha acima dos limites máximos de payload", () => {
+    expect(
+      loginSchema.safeParse({
+        email: `${"a".repeat(250)}@ex.com`,
+        password: "Senha123",
+      }).success,
+    ).toBe(false);
+
+    expect(
+      loginSchema.safeParse({
+        email: "teste@exemplo.com",
+        password: "a".repeat(129),
+      }).success,
+    ).toBe(false);
+  });
 });

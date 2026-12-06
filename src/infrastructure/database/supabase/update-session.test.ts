@@ -88,6 +88,11 @@ describe("updateSupabaseSession", () => {
     redirectMock.mockClear();
     getClaimsMock.mockReset();
     createServerClientMock.mockImplementation((_url, _key, options) => {
+      expect(options.cookieOptions).toMatchObject({
+        httpOnly: true,
+        sameSite: "lax",
+        path: "/",
+      });
       return {
         auth: {
           getClaims: async () => {

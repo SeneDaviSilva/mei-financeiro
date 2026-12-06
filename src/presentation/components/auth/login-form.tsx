@@ -1,8 +1,8 @@
-
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useId, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { Eye, EyeOff } from "lucide-react";
 
 import { loginAction } from "@/app/actions/auth";
 import type { LoginActionState } from "@/presentation/schemas/login.schema";
@@ -28,15 +28,19 @@ export function LoginForm() {
     loginAction,
     initialState,
   );
+  const [showPassword, setShowPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
 
   const id = useId();
+
+  function handlePasswordKey(event: KeyboardEvent<HTMLInputElement>) {
+    setCapsLockOn(event.getModifierState("CapsLock"));
+  }
 
   return (
     <Card className="w-full max-w-md">
       <CardHeader className="space-y-2">
-        <CardTitle className="text-2xl">
-          Organização Financeira MEI
-        </CardTitle>
+        <CardTitle className="text-2xl">Organização Financeira MEI</CardTitle>
 
         <CardDescription>
           Entre com suas credenciais para acessar seu painel financeiro.
@@ -44,11 +48,7 @@ export function LoginForm() {
       </CardHeader>
 
       <CardContent className="space-y-4">
-        <form
-          action={formAction}
-          noValidate
-          className="space-y-5"
-        >
+        <form action={formAction} noValidate className="space-y-5">
           {state.message && (
             <div
               role="alert"
@@ -58,10 +58,20 @@ export function LoginForm() {
             </div>
           )}
 
+          {/* Campo honeypot invisível para conter envios automatizados */}
+          <div className="sr-only" aria-hidden="true">
+            <Label htmlFor={`${id}-website`}>Website</Label>
+            <input
+              id={`${id}-website`}
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </div>
+
           <div className="space-y-2">
-            <Label htmlFor={`${id}-email`}>
-              E-mail
-            </Label>
+            <Label htmlFor={`${id}-email`}>E-mail</Label>
 
             <Input
               id={`${id}-email`}
@@ -71,12 +81,11 @@ export function LoginForm() {
               autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
+              maxLength={254}
               required
               aria-invalid={Boolean(state.fieldErrors.email)}
               aria-describedby={
-                state.fieldErrors.email
-                  ? `${id}-email-error`
-                  : undefined
+                state.fieldErrors.email ? `${id}-email-error` : undefined
               }
             />
 
@@ -92,24 +101,50 @@ export function LoginForm() {
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor={`${id}-password`}>
-              Senha
-            </Label>
+            <Label htmlFor={`${id}-password`}>Senha</Label>
 
-            <Input
-              id={`${id}-password`}
-              name="password"
-              type="password"
-              placeholder="Sua senha"
-              autoComplete="current-password"
-              required
-              aria-invalid={Boolean(state.fieldErrors.password)}
-              aria-describedby={
-                state.fieldErrors.password
-                  ? `${id}-password-error`
-                  : undefined
-              }
-            />
+            <div className="relative">
+              <Input
+                id={`${id}-password`}
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Sua senha"
+                autoComplete="current-password"
+                maxLength={128}
+                required
+                className="pr-10"
+                onKeyDown={handlePasswordKey}
+                onKeyUp={handlePasswordKey}
+                onBlur={() => setCapsLockOn(false)}
+                aria-invalid={Boolean(state.fieldErrors.password)}
+                aria-describedby={
+                  state.fieldErrors.password
+                    ? `${id}-password-error`
+                    : undefined
+                }
+              />
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:bg-transparent"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </Button>
+            </div>
+
+            {capsLockOn && (
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                Caps Lock ativado.
+              </p>
+            )}
 
             {state.fieldErrors.password && (
               <p
@@ -122,11 +157,7 @@ export function LoginForm() {
             )}
           </div>
 
-          <Button
-            type="submit"
-            className="w-full"
-            disabled={isPending}
-          >
+          <Button type="submit" className="w-full" disabled={isPending}>
             {isPending ? "Entrando..." : "Entrar"}
           </Button>
         </form>

@@ -1,6 +1,6 @@
 import { z } from "zod";
 
-const PASSWORD_MIN_LENGTH = 6;
+const PASSWORD_MIN_LENGTH = 8;
 const PASSWORD_MAX_LENGTH = 72;
 
 export const registerSchema = z
@@ -8,6 +8,7 @@ export const registerSchema = z
     email: z
       .string({ error: "Informe seu e-mail." })
       .trim()
+      .max(254, { error: "Informe um e-mail válido." })
       .toLowerCase()
       .email({ error: "Informe um e-mail válido." }),
 
@@ -19,6 +20,15 @@ export const registerSchema = z
       })
       .max(PASSWORD_MAX_LENGTH, {
         error: `A senha deve ter no máximo ${PASSWORD_MAX_LENGTH} caracteres.`,
+      })
+      .regex(/[a-z]/, {
+        error: "A senha deve conter pelo menos uma letra minúscula.",
+      })
+      .regex(/[A-Z]/, {
+        error: "A senha deve conter pelo menos uma letra maiúscula.",
+      })
+      .regex(/[0-9]/, {
+        error: "A senha deve conter pelo menos um número.",
       }),
 
     confirmPassword: z

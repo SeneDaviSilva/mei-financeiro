@@ -1,7 +1,8 @@
 "use client";
 
-import { useActionState, useId } from "react";
+import { useActionState, useId, useState, type KeyboardEvent } from "react";
 import Link from "next/link";
+import { Check, Circle, Eye, EyeOff } from "lucide-react";
 
 import { registerAction } from "@/app/actions/auth";
 import { Button } from "@/presentation/components/ui/button";
@@ -27,8 +28,23 @@ export function RegisterForm() {
     registerAction,
     initialState,
   );
+  const [passwordValue, setPasswordValue] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirmPassword, setShowConfirmPassword] = useState(false);
+  const [capsLockOn, setCapsLockOn] = useState(false);
 
   const id = useId();
+
+  function handlePasswordKey(event: KeyboardEvent<HTMLInputElement>) {
+    setCapsLockOn(event.getModifierState("CapsLock"));
+  }
+
+  const passwordRules = [
+    { label: "Mínimo de 8 caracteres", met: passwordValue.length >= 8 },
+    { label: "Pelo menos uma letra maiúscula", met: /[A-Z]/.test(passwordValue) },
+    { label: "Pelo menos uma letra minúscula", met: /[a-z]/.test(passwordValue) },
+    { label: "Pelo menos um número", met: /[0-9]/.test(passwordValue) },
+  ];
 
   if (state.status === "requires_email_confirmation") {
     return (
@@ -80,6 +96,18 @@ export function RegisterForm() {
             </div>
           )}
 
+          {/* Campo honeypot invisível para conter cadastros automatizados */}
+          <div className="sr-only" aria-hidden="true">
+            <Label htmlFor={`${id}-website`}>Website</Label>
+            <input
+              id={`${id}-website`}
+              name="website"
+              type="text"
+              tabIndex={-1}
+              autoComplete="off"
+            />
+          </div>
+
           <div className="space-y-2">
             <Label htmlFor={`${id}-email`}>E-mail</Label>
             <Input
@@ -90,6 +118,7 @@ export function RegisterForm() {
               autoComplete="email"
               autoCapitalize="none"
               spellCheck={false}
+              maxLength={254}
               required
               aria-invalid={Boolean(state.fieldErrors.email)}
               aria-describedby={
@@ -109,18 +138,67 @@ export function RegisterForm() {
 
           <div className="space-y-2">
             <Label htmlFor={`${id}-password`}>Senha</Label>
-            <Input
-              id={`${id}-password`}
-              name="password"
-              type="password"
-              placeholder="Mínimo de 6 caracteres"
-              autoComplete="new-password"
-              required
-              aria-invalid={Boolean(state.fieldErrors.password)}
-              aria-describedby={
-                state.fieldErrors.password ? `${id}-password-error` : undefined
-              }
-            />
+            <div className="relative">
+              <Input
+                id={`${id}-password`}
+                name="password"
+                type={showPassword ? "text" : "password"}
+                placeholder="Crie uma senha forte"
+                autoComplete="new-password"
+                maxLength={72}
+                required
+                className="pr-10"
+                value={passwordValue}
+                onChange={(event) => setPasswordValue(event.target.value)}
+                onKeyDown={handlePasswordKey}
+                onKeyUp={handlePasswordKey}
+                onBlur={() => setCapsLockOn(false)}
+                aria-invalid={Boolean(state.fieldErrors.password)}
+                aria-describedby={
+                  state.fieldErrors.password ? `${id}-password-error` : undefined
+                }
+              />
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:bg-transparent"
+                onClick={() => setShowPassword((prev) => !prev)}
+                aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+              >
+                {showPassword ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </Button>
+            </div>
+
+            {capsLockOn && (
+              <p className="text-xs text-amber-600 dark:text-amber-400">
+                Caps Lock ativado.
+              </p>
+            )}
+
+            <ul className="space-y-1 pt-1 text-xs text-muted-foreground">
+              {passwordRules.map((rule) => (
+                <li
+                  key={rule.label}
+                  className={`flex items-center gap-1.5 ${
+                    rule.met ? "text-emerald-600 dark:text-emerald-400" : ""
+                  }`}
+                >
+                  {rule.met ? (
+                    <Check className="size-3.5" />
+                  ) : (
+                    <Circle className="size-3.5" />
+                  )}
+                  {rule.label}
+                </li>
+              ))}
+            </ul>
+
             {state.fieldErrors.password && (
               <p
                 id={`${id}-password-error`}
@@ -134,20 +212,46 @@ export function RegisterForm() {
 
           <div className="space-y-2">
             <Label htmlFor={`${id}-confirm-password`}>Confirmar senha</Label>
-            <Input
-              id={`${id}-confirm-password`}
-              name="confirmPassword"
-              type="password"
-              placeholder="Repita a senha"
-              autoComplete="new-password"
-              required
-              aria-invalid={Boolean(state.fieldErrors.confirmPassword)}
-              aria-describedby={
-                state.fieldErrors.confirmPassword
-                  ? `${id}-confirm-password-error`
-                  : undefined
-              }
-            />
+            <div className="relative">
+              <Input
+                id={`${id}-confirm-password`}
+                name="confirmPassword"
+                type={showConfirmPassword ? "text" : "password"}
+                placeholder="Repita a senha"
+                autoComplete="new-password"
+                maxLength={72}
+                required
+                className="pr-10"
+                onKeyDown={handlePasswordKey}
+                onKeyUp={handlePasswordKey}
+                onBlur={() => setCapsLockOn(false)}
+                aria-invalid={Boolean(state.fieldErrors.confirmPassword)}
+                aria-describedby={
+                  state.fieldErrors.confirmPassword
+                    ? `${id}-confirm-password-error`
+                    : undefined
+                }
+              />
+
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="absolute top-0 right-0 h-full px-3 text-muted-foreground hover:bg-transparent"
+                onClick={() => setShowConfirmPassword((prev) => !prev)}
+                aria-label={
+                  showConfirmPassword
+                    ? "Ocultar confirmação de senha"
+                    : "Mostrar confirmação de senha"
+                }
+              >
+                {showConfirmPassword ? (
+                  <EyeOff className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+              </Button>
+            </div>
             {state.fieldErrors.confirmPassword && (
               <p
                 id={`${id}-confirm-password-error`}

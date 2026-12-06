@@ -2,6 +2,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
+import { getSupabaseCookieOptions } from "./cookie-options";
 import { getSupabaseEnv } from "./env";
 
 function isPublicAuthPath(pathname: string): boolean {
@@ -38,6 +39,7 @@ export async function updateSupabaseSession(request: NextRequest) {
   const { url, publishableKey } = getSupabaseEnv();
 
   const supabase = createServerClient(url, publishableKey, {
+    cookieOptions: getSupabaseCookieOptions(),
     cookies: {
       getAll() {
         return request.cookies.getAll();

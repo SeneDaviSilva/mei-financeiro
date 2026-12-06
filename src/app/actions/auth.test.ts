@@ -1,8 +1,14 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  loginAccountLimiter,
+  loginIpLimiter,
+  registerIpLimiter,
+} from "../../infrastructure/auth/login-rate-limiter";
 
 const {
   redirectMock,
   revalidatePathMock,
+  headersMock,
   signInWithPasswordMock,
   signUpMock,
   signOutMock,
@@ -11,6 +17,9 @@ const {
     throw new Error(`NEXT_REDIRECT:${url}`);
   }),
   revalidatePathMock: vi.fn(),
+  headersMock: vi.fn(
+    async () => new Headers({ "x-forwarded-for": "203.0.113.10" }),
+  ),
   signInWithPasswordMock: vi.fn(),
   signUpMock: vi.fn(),
   signOutMock: vi.fn(),
@@ -22,6 +31,10 @@ vi.mock("next/navigation", () => ({
 
 vi.mock("next/cache", () => ({
   revalidatePath: revalidatePathMock,
+}));
+
+vi.mock("next/headers", () => ({
+  headers: headersMock,
 }));
 
 vi.mock("../../infrastructure/database/supabase/server", () => ({
@@ -36,10 +49,17 @@ vi.mock("../../infrastructure/database/supabase/server", () => ({
 
 import { loginAction, logoutAction, registerAction } from "./auth";
 
-function buildLoginFormData(email: string, password: string): FormData {
+function buildLoginFormData(
+  email: string,
+  password: string,
+  website = "",
+): FormData {
   const formData = new FormData();
   formData.set("email", email);
   formData.set("password", password);
+  if (website) {
+    formData.set("website", website);
+  }
   return formData;
 }
 
@@ -47,11 +67,15 @@ function buildRegisterFormData(
   email: string,
   password: string,
   confirmPassword: string,
+  website = "",
 ): FormData {
   const formData = new FormData();
   formData.set("email", email);
   formData.set("password", password);
   formData.set("confirmPassword", confirmPassword);
+  if (website) {
+    formData.set("website", website);
+  }
   return formData;
 }
 
@@ -59,9 +83,15 @@ describe("auth Server Actions", () => {
   beforeEach(() => {
     redirectMock.mockClear();
     revalidatePathMock.mockClear();
+    headersMock.mockResolvedValue(
+      new Headers({ "x-forwarded-for": "203.0.113.10" }),
+    );
     signInWithPasswordMock.mockReset();
     signUpMock.mockReset();
     signOutMock.mockReset();
+    loginAccountLimiter.clear();
+    loginIpLimiter.clear();
+    registerIpLimiter.clear();
   });
 
   describe("loginAction", () => {
@@ -74,6 +104,16 @@ describe("auth Server Actions", () => {
       expect(state.message).toBeNull();
       expect(state.fieldErrors.email).toBeDefined();
       expect(state.fieldErrors.password).toBeDefined();
+      expect(signInWithPasswordMock).not.toHaveBeenCalled();
+    });
+
+    it("bloqueia silenciosamente submissões com campo honeypot preenchido", async () => {
+      const state = await loginAction(
+        { message: null, fieldErrors: {} },
+        buildLoginFormData("mei@empresa.com", "Segredo123", "https://bot.spam"),
+      );
+
+      expect(state.message).toContain("Não foi possível validar");
       expect(signInWithPasswordMock).not.toHaveBeenCalled();
     });
 
@@ -97,26 +137,60 @@ describe("auth Server Actions", () => {
       expect(redirectMock).not.toHaveBeenCalled();
     });
 
-    it("revalida o layout e redireciona para /dashboard quando o login é bem-sucedido", async () => {
-      signInWithPasswordMock.mockResolvedValue({ error: null });
+    it("bloqueia tentativas após 5 falhas consecutivas na mesma conta/IP", async () => {
+      signInWithPasswordMock.mockResolvedValue({
+        error: { message: "Invalid login credentials" },
+      });
+
+      for (let i = 0; i < 5; i += 1) {
+        await loginAction(
+          { message: null, fieldErrors: {} },
+          buildLoginFormData("mei@empresa.com", "errada"),
+        );
+      }
+
+      signInWithPasswordMock.mockClear();
+
+      const blockedState = await loginAction(
+        { message: null, fieldErrors: {} },
+        buildLoginFormData("mei@empresa.com", "Segredo123"),
+      );
+
+      expect(blockedState.message).toContain("Muitas tentativas");
+      expect(signInWithPasswordMock).not.toHaveBeenCalled();
+    });
+
+    it("revalida o layout, limpa bloqueios da conta e redireciona para /dashboard no login válido", async () => {
+      signInWithPasswordMock.mockResolvedValueOnce({
+        error: { message: "Invalid login credentials" },
+      });
+      await loginAction(
+        { message: null, fieldErrors: {} },
+        buildLoginFormData("mei@empresa.com", "errada"),
+      );
+
+      signInWithPasswordMock.mockResolvedValueOnce({ error: null });
 
       await expect(
         loginAction(
           { message: null, fieldErrors: {} },
-          buildLoginFormData("mei@empresa.com", "segredo123"),
+          buildLoginFormData("mei@empresa.com", "Segredo123"),
         ),
       ).rejects.toThrow("NEXT_REDIRECT:/dashboard");
 
+      expect(
+        loginAccountLimiter.check("203.0.113.10:mei@empresa.com").allowed,
+      ).toBe(true);
       expect(revalidatePathMock).toHaveBeenCalledWith("/", "layout");
       expect(redirectMock).toHaveBeenCalledWith("/dashboard");
     });
   });
 
   describe("registerAction", () => {
-    it("valida campos e confirmação de senha antes de chamar o Supabase", async () => {
+    it("valida campos, requisitos de senha e confirmação antes de chamar o Supabase", async () => {
       const state = await registerAction(
         { status: "idle", message: null, fieldErrors: {} },
-        buildRegisterFormData("invalido", "123456", "diferente"),
+        buildRegisterFormData("invalido", "Segredo123", "diferente"),
       );
 
       expect(state.status).toBe("error");
@@ -124,6 +198,21 @@ describe("auth Server Actions", () => {
       expect(state.fieldErrors.confirmPassword).toBe(
         "As senhas informadas não conferem.",
       );
+      expect(signUpMock).not.toHaveBeenCalled();
+    });
+
+    it("bloqueia cadastros automatizados quando honeypot está preenchido", async () => {
+      const state = await registerAction(
+        { status: "idle", message: null, fieldErrors: {} },
+        buildRegisterFormData(
+          "novo@mei.com",
+          "Segredo123",
+          "Segredo123",
+          "spam-field",
+        ),
+      );
+
+      expect(state.status).toBe("error");
       expect(signUpMock).not.toHaveBeenCalled();
     });
 
@@ -138,12 +227,12 @@ describe("auth Server Actions", () => {
 
       const state = await registerAction(
         { status: "idle", message: null, fieldErrors: {} },
-        buildRegisterFormData("Novo@MEI.com ", "segredo123", "segredo123"),
+        buildRegisterFormData("Novo@MEI.com ", "Segredo123", "Segredo123"),
       );
 
       expect(signUpMock).toHaveBeenCalledWith({
         email: "novo@mei.com",
-        password: "segredo123",
+        password: "Segredo123",
       });
       expect(state.status).toBe("requires_email_confirmation");
       expect(state.registeredEmail).toBe("novo@mei.com");
@@ -163,7 +252,7 @@ describe("auth Server Actions", () => {
       await expect(
         registerAction(
           { status: "idle", message: null, fieldErrors: {} },
-          buildRegisterFormData("novo@mei.com", "segredo123", "segredo123"),
+          buildRegisterFormData("novo@mei.com", "Segredo123", "Segredo123"),
         ),
       ).rejects.toThrow("NEXT_REDIRECT:/dashboard");
 
@@ -179,7 +268,7 @@ describe("auth Server Actions", () => {
 
       const errorState = await registerAction(
         { status: "idle", message: null, fieldErrors: {} },
-        buildRegisterFormData("existente@mei.com", "segredo123", "segredo123"),
+        buildRegisterFormData("existente@mei.com", "Segredo123", "Segredo123"),
       );
 
       expect(errorState.status).toBe("error");
@@ -195,7 +284,7 @@ describe("auth Server Actions", () => {
 
       const dupState = await registerAction(
         { status: "idle", message: null, fieldErrors: {} },
-        buildRegisterFormData("existente@mei.com", "segredo123", "segredo123"),
+        buildRegisterFormData("existente@mei.com", "Segredo123", "Segredo123"),
       );
 
       expect(dupState.status).toBe("error");
